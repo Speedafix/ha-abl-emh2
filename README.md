@@ -86,13 +86,7 @@ tatsächliche Leistung sieht statt zu schätzen.
 Diese Integration ist ein privates Hobbyprojekt. Wenn sie dir hilft,
 freue ich mich über eine kleine Spende:
 
-<!-- PLATZHALTER: Echte Links eintragen, sobald die Konten angelegt sind.
-     GitHub Sponsors: https://github.com/sponsors/Speedafix (erst nach Freischaltung)
-     Buy Me a Coffee: https://buymeacoffee.com/DEIN-NAME
-     Danach auch .github/FUNDING.yml ausfüllen. -->
-
-- GitHub Sponsors: *(Link folgt – Platzhalter)*
-- Buy Me a Coffee: *(Link folgt – Platzhalter)*
+- [GitHub Sponsors](https://github.com/sponsors/Speedafix)
 
 ## Lizenz
 
