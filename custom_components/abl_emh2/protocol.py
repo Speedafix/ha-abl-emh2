@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 from typing import Optional
 import serial_asyncio_fast
 
@@ -22,10 +23,33 @@ class ABLProtocol:
         self._desired_current = 6.0
         # Last known enable state, refreshed by async_read_enable_setting.
         self._enabled = False
+        # Timestamp of the last E0 wake-up attempt (rate limiting).
+        self._last_wake = 0.0
+
+    def _connection_alive(self) -> bool:
+        """False when the serial stream is dead but still open.
+
+        After an RS485 adapter disappears, the writer can look open
+        while the reader is already at EOF / the transport is closing.
+        Detect that so the next transaction reconnects instead of
+        hanging on a dead stream.
+        """
+        if self.writer is None or self.reader is None:
+            return False
+        if self.writer.is_closing() or self.reader.at_eof():
+            return False
+        transport = self.writer.transport
+        if transport is not None and transport.is_closing():
+            return False
+        return True
 
     async def async_connect(self):
-        if self.writer and not self.writer.is_closing():
+        if self._connection_alive():
             return
+        if self.writer is not None or self.reader is not None:
+            # Dead stream left over from an adapter failure: close it
+            # cleanly before opening a fresh connection.
+            await self.async_close()
         try:
             self.reader, self.writer = await serial_asyncio_fast.open_serial_connection(
                 url=self.port, baudrate=self.baudrate, bytesize=8,
@@ -71,30 +95,50 @@ class ABLProtocol:
             raise ABLConnectionError(f"ABL-Modbus-Fehlercode {code:#x}")
         return raw
 
+    async def _transact_once(self, pdu: bytes, expected_function: int, timeout: float) -> bytes:
+        """One physical request/response exchange. Caller holds the lock."""
+        # Discard stale bytes from an earlier timed-out transaction.
+        try:
+            while self.reader and self.reader._buffer:
+                await asyncio.wait_for(self.reader.read(1024), timeout=0.01)
+        except Exception:
+            pass
+        self.writer.write(self._request_frame(pdu))
+        await self.writer.drain()
+        line = await asyncio.wait_for(self.reader.readuntil(b"\r\n"), timeout=timeout)
+        raw = self._decode_frame(line)
+        if raw[1] != expected_function:
+            raise ABLConnectionError(
+                f"Funktionscode {raw[1]:#x}, erwartet {expected_function:#x}"
+            )
+        return raw
+
     async def _transact(self, pdu: bytes, expected_function: int, timeout: float = 1.5) -> bytes:
+        """Execute a command twice, like evcc does for this wallbox.
+
+        The ABL controller is known to need every read/write issued
+        twice; the response of the second execution is the one that
+        counts and is validated. A failed first execution does not
+        abort the transaction as long as the second one succeeds.
+        If both fail, the pair is retried once after reconnecting.
+        """
         async with self._lock:
-            await self.async_connect()
-            # Discard stale bytes from an earlier timed-out transaction.
-            try:
-                while self.reader and self.reader._buffer:
-                    await asyncio.wait_for(self.reader.read(1024), timeout=0.01)
-            except Exception:
-                pass
-            frame = self._request_frame(pdu)
             last_error = None
             for attempt in range(2):
                 try:
-                    self.writer.write(frame)
-                    await self.writer.drain()
-                    line = await asyncio.wait_for(self.reader.readuntil(b"\r\n"), timeout=timeout)
-                    raw = self._decode_frame(line)
-                    if raw[1] != expected_function:
-                        raise ABLConnectionError(
-                            f"Funktionscode {raw[1]:#x}, erwartet {expected_function:#x}"
-                        )
-                    return raw
-                except (asyncio.TimeoutError, asyncio.IncompleteReadError, ABLConnectionError) as err:
+                    await self.async_connect()
+                    try:
+                        await self._transact_once(pdu, expected_function, timeout)
+                    except Exception as first_err:  # noqa: BLE001 - second run decides
+                        _LOGGER.debug("Erste ABL-Ausführung fehlgeschlagen: %s", first_err)
+                        if not self._connection_alive():
+                            await self.async_connect()
+                    return await self._transact_once(pdu, expected_function, timeout)
+                except Exception as err:  # noqa: BLE001
                     last_error = err
+                    # Assume a dead stream (e.g. RS485 adapter gone):
+                    # close it so the retry / next poll reconnects.
+                    await self.async_close()
                     if attempt == 0:
                         await asyncio.sleep(0.15)
             raise ABLConnectionError(f"Keine gültige ABL-Antwort: {last_error}") from last_error
@@ -124,7 +168,21 @@ class ABLProtocol:
         data = await self.async_read_registers(0x0004, 1)
         if len(data) != 2 or data[0] != 0x04:
             raise ABLConnectionError("Unerwartete Statusantwort")
-        return data[1]
+        status = data[1]
+        if status == 0xE0:
+            # Socket deactivated: wake the wallbox back to
+            # "waiting for vehicle" (0xA1) by writing 0xA1A1 to
+            # register 0x0005, as evcc does. Rate-limited so a
+            # wallbox that stays in E0 is not written every poll.
+            now = time.monotonic()
+            if now - self._last_wake >= 60:
+                self._last_wake = now
+                _LOGGER.info("ABL-Status E0: wecke Wallbox auf (0xA1A1 -> 0x0005)")
+                await self.async_write_register(0x0005, 0xA1A1)
+                data = await self.async_read_registers(0x0004, 1)
+                if len(data) == 2 and data[0] == 0x04:
+                    status = data[1]
+        return status
 
     async def async_read_measurements(self):
         data = await self.async_read_registers(0x002E, 5)
@@ -132,14 +190,17 @@ class ABLProtocol:
             raise ABLConnectionError("Unerwartete Messwertantwort")
         status = data[1]
         # Data bytes 4..9 contain the three phase currents, each 0.1 A.
+        # The wallbox returns them in reverse phase order (L3, L2, L1),
+        # as evcc's ABL driver documents; map them back to L1/L2/L3.
+        # Total power is unaffected by the ordering.
         currents = []
         for offset in (4, 6, 8):
             raw = int.from_bytes(data[offset:offset+2], "big")
             currents.append(0.0 if raw in (0, 1, 0x03E8) else raw / 10.0)
         duty = (int.from_bytes(data[2:4], "big") & 0x0FFF) / 10.0
         return {"status_code": status, "duty_cycle_percent": duty,
-                "current_l1": currents[0], "current_l2": currents[1],
-                "current_l3": currents[2],
+                "current_l1": currents[2], "current_l2": currents[1],
+                "current_l3": currents[0],
                 "power": sum(currents) * 230.0}
 
     async def async_read_enable_setting(self):
@@ -190,6 +251,21 @@ class ABLProtocol:
     def desired_current(self) -> float:
         """Current that will be used when charging is enabled."""
         return self._desired_current
+
+    def set_desired_current(self, amps: float) -> None:
+        """Store the desired current without touching the wallbox.
+
+        Used to restore the persisted setpoint after a restart; this
+        never enables charging.
+        """
+        if not 6.0 <= amps <= 16.0:
+            raise ValueError("Stromvorgabe muss zwischen 6 und 16 A liegen")
+        self._desired_current = float(amps)
+
+    @property
+    def enabled(self) -> bool:
+        """Last known enable state."""
+        return self._enabled
 
     async def async_set_current(self, amps: float):
         """Store the desired current; write it only while enabled."""

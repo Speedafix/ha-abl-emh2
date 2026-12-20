@@ -73,6 +73,18 @@ Seriellen Port wählen (z. B. `/dev/ttyACM0`), Baudrate 38400, Modbus-ID
 (Standard 1). Das Abfrageintervall lässt sich in den Optionen der
 Integration einstellen (5–60 s, Standard 8 s).
 
+## Was Version 2.1 verbessert
+
+- Jeder Lese-/Schreibbefehl wird wie bei evcc zweimal ausgeführt, die
+  Antwort des zweiten Vorgangs wird geprüft.
+- Status E0 (Steckdose deaktiviert) weckt die Wallbox automatisch auf.
+- Phasenströme: Die Wallbox liefert sie in der Reihenfolge L3/L2/L1,
+  die Sensoren ordnen sie korrekt zu (bitte mit bekannter Phasenlast
+  verifizieren).
+- Robuste Wiederverbindung, wenn der RS485-Adapter ausfällt.
+- Stromvorgabe bleibt nach einem Neustart erhalten (Standard 6 A,
+  keine Ladefreigabe beim Neustart).
+
 ## evcc-Hinweise
 
 Die Integration liefert alles, was evcc als Custom Charger braucht:

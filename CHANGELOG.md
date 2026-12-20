@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.1.0 (2026-12-20)
+
+- Doppelte Lese-/Schreibvorgänge wie evcc: Jeder Befehl wird zweimal
+  ausgeführt, die Antwort des zweiten Vorgangs wird geprüft.
+- Automatisches Aufwecken bei Status E0 (Steckdose deaktiviert):
+  0xA1A1 auf Register 0x0005, zurück zu „Wartet auf Fahrzeug“
+  (höchstens einmal pro Minute).
+- Phasenströme korrigiert: Die Wallbox liefert L3/L2/L1, die
+  Sensoren zeigen jetzt die richtige Phase (Gesamtleistung gleich).
+  Bitte bei Gelegenheit mit bekannter Phasenlast verifizieren.
+- Robuste Wiederverbindung nach RS485-Ausfall: Toter Stream wird
+  erkannt, sauber geschlossen und neu verbunden.
+- Stromvorgabe wird dauerhaft gespeichert und nach Neustart
+  wiederhergestellt (Standard weiterhin sichere 6 A, keine
+  Ladefreigabe beim Neustart).
+
 ## 2.0.0 (2026-12-20)
 
 - Sicherer Ladestart: Freigabe schreibt die konfigurierte Stromvorgabe

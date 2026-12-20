@@ -1,13 +1,13 @@
 """Current setpoint number for the ABL eMH2 integration."""
 
-from homeassistant.components.number import NumberEntity, NumberMode
+from homeassistant.components.number import NumberMode, RestoreNumber
 from homeassistant.const import UnitOfElectricCurrent
 
 from .const import DOMAIN, MAX_CURRENT, MIN_CURRENT
 from .entity import ABLEntity
 
 
-class ABLCurrentNumber(ABLEntity, NumberEntity):
+class ABLCurrentNumber(ABLEntity, RestoreNumber):
     """Desired charging current in amps (6-16 A).
 
     While charging is disabled, changing this value only stores the
@@ -28,6 +28,23 @@ class ABLCurrentNumber(ABLEntity, NumberEntity):
         super().__init__(coordinator, entry)
         self.client = client
         self._attr_unique_id = f"{entry.entry_id}_current_setpoint"
+
+    async def async_added_to_hass(self):
+        """Restore the persisted setpoint after a restart.
+
+        Restoring only stores the desired value in the client; it
+        never writes to the wallbox and never enables charging.
+        A running session keeps its live setpoint instead.
+        """
+        await super().async_added_to_hass()
+        last = await self.async_get_last_number_data()
+        if (
+            last is not None
+            and last.native_value is not None
+            and MIN_CURRENT <= last.native_value <= MAX_CURRENT
+            and not self.client.enabled
+        ):
+            self.client.set_desired_current(last.native_value)
 
     @property
     def native_value(self):
