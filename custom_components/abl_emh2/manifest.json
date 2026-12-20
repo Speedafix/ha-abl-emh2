@@ -1,1 +1,18 @@
-{"categories":["energy.ev_charging"],"codeowners":["@Speedafix"],"config_flow":true,"documentation":"https://github.com/Speedafix/ha-abl-emh2","domain":"abl_emh2","iot_class":"local_polling","issue_tracker":"https://github.com/Speedafix/ha-abl-emh2/issues","name":"ABL eMH2 Modbus ASCII","requirements":["pyserial-asyncio-fast"],"version":"2.0.0"}
+{
+  "domain": "abl_emh2",
+  "name": "ABL eMH2 Modbus ASCII",
+  "categories": [
+    "energy.ev_charging"
+  ],
+  "codeowners": [
+    "@Speedafix"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/Speedafix/ha-abl-emh2",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/Speedafix/ha-abl-emh2/issues",
+  "requirements": [
+    "pyserial-asyncio-fast"
+  ],
+  "version": "2.0.0"
+}
