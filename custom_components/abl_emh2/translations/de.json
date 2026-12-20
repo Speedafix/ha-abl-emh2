@@ -1,0 +1,16 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "ABL eMH2 verbinden",
+        "description": "Serielle Modbus-ASCII-Verbindung zur ABL eMH2."
+      }
+    },
+    "error": {
+      "cannot_connect": "Keine gültige Antwort von der Wallbox. Port, 38400 Bd, 8E1 und Modbus-ID prüfen."
+    },
+    "abort": {
+      "already_configured": "Diese serielle Verbindung ist bereits eingerichtet."
+    }
+  }
+}
