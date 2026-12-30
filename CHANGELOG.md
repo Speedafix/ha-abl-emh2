@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.1 (2026-12-30)
+
+- Brand-Icon als echte PNG-Datei neu erzeugt (Hassfest-Fix für HACS-Default).
+
 ## 2.1.0 (2026-12-20)
 
 - Doppelte Lese-/Schreibvorgänge wie evcc: Jeder Befehl wird zweimal
