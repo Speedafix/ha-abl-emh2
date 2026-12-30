@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.1 (2026-12-30)
+
+- Mindestversion Home Assistant in `hacs.json` auf 2024.12.0 angehoben:
+  Der Options-Flow nutzt das eingebaute `self.config_entry`, das ältere
+  Versionen nicht bereitstellen (Hinweis aus dem HACS-Default-Review).
+
 ## 2.2.0 (2026-12-30)
 
 - Options-Flow repariert: „Konfigurieren“ stürzte mit AttributeError ab
