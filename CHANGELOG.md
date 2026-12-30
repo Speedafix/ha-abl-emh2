@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.2.0 (2026-12-30)
+
+- Options-Flow repariert: „Konfigurieren“ stürzte mit AttributeError ab
+  (`self.config_entry` ist in aktuellem Home Assistant read-only).
+- Abfragen schreibt nie mehr an die Wallbox: Bei Status E0 (Steckdose
+  deaktiviert) wird nicht mehr automatisch aufgeweckt. Aufwecken
+  passiert nur noch beim bewussten Einschalten der Ladefreigabe.
+- Feldbezeichnungen für Einrichtungs- und Optionsformular
+  (Deutsch/Englisch), keine rohen Schlüssel wie `scan_interval` mehr.
+- README: Installation führt mit der HACS-Suche, benutzerdefiniertes
+  Repository nur noch als Fallback.
+
 ## 2.1.1 (2026-12-30)
 
 - Brand-Icon als echte PNG-Datei neu erzeugt (Hassfest-Fix für HACS-Default).
