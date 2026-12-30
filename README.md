@@ -8,8 +8,8 @@ Wallbox mit [evcc](https://evcc.io/) als Custom Charger zu steuern –
 > **English summary:** Home Assistant custom integration for the ABL eMH2
 > wallbox via serial Modbus ASCII. Provides status, phase currents, power,
 > PWM duty cycle, an evcc-compatible IEC 61851 state sensor (A/B/C), a
-> charging enable switch and a current setpoint (6–16 A). Install via HACS
-> custom repository or manually, see below. Version 2 fixes a start-current
+> charging enable switch and a current setpoint (6–16 A). Install by
+> searching for it in HACS, see below. Version 2 fixes a start-current
 > bug: enabling charging could briefly signal 16 A although 6 A was set.
 
 ## Was Version 2 verbessert
@@ -57,10 +57,15 @@ verwendet – genau so, wie evcc es erwartet.
 
 ### HACS (empfohlen)
 
-1. HACS → Integrationen → ⋮ → **Benutzerdefinierte Repositories**
-2. URL `https://github.com/Speedafix/ha-abl-emh2`, Kategorie **Integration**
-3. „ABL eMH2 Modbus ASCII“ installieren, Home Assistant neu starten
-4. Einstellungen → Geräte & Dienste → Integration hinzufügen → **ABL eMH2**
+1. HACS → Integrationen → **„ABL eMH2“ suchen**
+2. „ABL eMH2 Modbus ASCII“ installieren, Home Assistant neu starten
+3. Einstellungen → Geräte & Dienste → Integration hinzufügen → **ABL eMH2**
+
+Falls die Integration in HACS noch nicht auffindbar ist, geht es als
+Fallback über ein benutzerdefiniertes Repository:
+HACS → Integrationen → ⋮ → **Benutzerdefinierte Repositories**, URL
+`https://github.com/Speedafix/ha-abl-emh2`, Kategorie **Integration**,
+danach wie oben installieren.
 
 ### Manuell
 
@@ -77,7 +82,9 @@ Integration einstellen (5–60 s, Standard 8 s).
 
 - Jeder Lese-/Schreibbefehl wird wie bei evcc zweimal ausgeführt, die
   Antwort des zweiten Vorgangs wird geprüft.
-- Status E0 (Steckdose deaktiviert) weckt die Wallbox automatisch auf.
+- Status E0 (Steckdose deaktiviert): Das Abfragen schreibt nie an die
+  Wallbox. Aufgeweckt wird die Steckdose nur beim bewussten Einschalten
+  der Ladefreigabe (Version 2.2).
 - Phasenströme: Die Wallbox liefert sie in der Reihenfolge L3/L2/L1,
   die Sensoren ordnen sie korrekt zu (bitte mit bekannter Phasenlast
   verifizieren).

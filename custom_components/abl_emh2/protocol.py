@@ -1,7 +1,5 @@
 import asyncio
 import logging
-import time
-from typing import Optional
 import serial_asyncio_fast
 
 _LOGGER = logging.getLogger(__name__)
@@ -23,8 +21,6 @@ class ABLProtocol:
         self._desired_current = 6.0
         # Last known enable state, refreshed by async_read_enable_setting.
         self._enabled = False
-        # Timestamp of the last E0 wake-up attempt (rate limiting).
-        self._last_wake = 0.0
 
     def _connection_alive(self) -> bool:
         """False when the serial stream is dead but still open.
@@ -168,21 +164,21 @@ class ABLProtocol:
         data = await self.async_read_registers(0x0004, 1)
         if len(data) != 2 or data[0] != 0x04:
             raise ABLConnectionError("Unerwartete Statusantwort")
-        status = data[1]
-        if status == 0xE0:
-            # Socket deactivated: wake the wallbox back to
-            # "waiting for vehicle" (0xA1) by writing 0xA1A1 to
-            # register 0x0005, as evcc does. Rate-limited so a
-            # wallbox that stays in E0 is not written every poll.
-            now = time.monotonic()
-            if now - self._last_wake >= 60:
-                self._last_wake = now
-                _LOGGER.info("ABL-Status E0: wecke Wallbox auf (0xA1A1 -> 0x0005)")
-                await self.async_write_register(0x0005, 0xA1A1)
-                data = await self.async_read_registers(0x0004, 1)
-                if len(data) == 2 and data[0] == 0x04:
-                    status = data[1]
-        return status
+        # Polling must never write to the wallbox. In particular, status
+        # E0 (socket deactivated) is reported as-is; whoever deactivated
+        # the socket is not overruled by a background poll. Waking the
+        # socket happens only as part of an explicit user action, see
+        # async_set_enabled(True).
+        return data[1]
+
+    async def async_wake_socket(self):
+        """Wake a deactivated socket (status E0) back to waiting (0xA1).
+
+        Writes 0xA1A1 to register 0x0005, as evcc does. Only call this
+        from an explicit user action, never from polling.
+        """
+        _LOGGER.info("ABL-Status E0: wecke Wallbox auf (0xA1A1 -> 0x0005)")
+        await self.async_write_register(0x0005, 0xA1A1)
 
     async def async_read_measurements(self):
         data = await self.async_read_registers(0x002E, 5)
@@ -276,8 +272,15 @@ class ABLProtocol:
             await self.async_write_register(0x0014, self._amps_to_raw(amps))
 
     async def async_set_enabled(self, enabled: bool):
-        """Enable with the stored desired current, or disable charging."""
+        """Enable with the stored desired current, or disable charging.
+
+        Turning the charging enable on is an explicit user action, so
+        this is the one place that may wake a deactivated socket
+        (status E0) before enabling. Polling never does that.
+        """
         if enabled:
+            if await self.async_read_status() == 0xE0:
+                await self.async_wake_socket()
             # Single write: enable + configured current. Never reuse a
             # stale register value as the start current.
             await self.async_write_register(
