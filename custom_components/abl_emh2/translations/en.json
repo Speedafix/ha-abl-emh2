@@ -1,1 +1,33 @@
-{"config":{"abort":{"already_configured":"This serial connection is already configured."},"error":{"cannot_connect":"No valid reply from the wallbox. Check port, 38400 baud, 8E1 and Modbus ID."},"step":{"user":{"description":"Serial Modbus ASCII connection to the ABL eMH2.","title":"Connect ABL eMH2"}}}}
+{
+  "config": {
+    "abort": {
+      "already_configured": "This serial connection is already configured."
+    },
+    "error": {
+      "cannot_connect": "No valid reply from the wallbox. Check port, 38400 baud, 8E1 and Modbus ID."
+    },
+    "step": {
+      "user": {
+        "data": {
+          "baudrate": "Baud rate",
+          "device": "Serial port",
+          "name": "Name",
+          "slave": "Modbus ID"
+        },
+        "description": "Serial Modbus ASCII connection to the ABL eMH2.",
+        "title": "Connect ABL eMH2"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "Poll interval (seconds)"
+        },
+        "description": "How often the wallbox is polled.",
+        "title": "ABL eMH2 options"
+      }
+    }
+  }
+}
